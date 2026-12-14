@@ -1,0 +1,65 @@
+export type Format = "markdown" | "text" | "html";
+export type Formats = { formats?: Format[] };
+export type ExtractOptions = Formats & { include_raw_html?: boolean; schema?: Record<string, unknown> };
+export type SearchOptions = Formats & { max_results?: number; search_depth?: "basic" | "advanced" };
+export type JobOptions = Formats & { include_raw_html?: boolean; max_pages?: number };
+export type Job = { id: string; type: string; status: "pending" | "running" | "succeeded" | "failed" | "cancelled"; credits_reserved: number; credits_charged: number; result?: unknown; error?: string };
+export type JobResponse = { job: Job };
+export type Usage = { credits: number; currency: "USD"; usd_balance_cents: number; plan: string };
+
+export class FarlookError extends Error {
+  constructor(public readonly status: number, public readonly body: unknown) {
+    super(`Farlook API returned HTTP ${status}`);
+  }
+}
+
+export class Farlook {
+  private readonly baseUrl: string;
+  constructor(private readonly apiKey: string, baseUrl: string, private readonly timeoutMs = 150_000) {
+    const url = new URL(baseUrl);
+    if (!apiKey || url.username || url.password || url.search || url.hash ||
+        (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))) {
+      throw new Error("Provide an API key and HTTPS base URL (local HTTP is supported).");
+    }
+    this.baseUrl = url.href.replace(/\/+$/, "");
+  }
+
+  private async request<T>(method: string, path: string, payload?: object, idempotencyKey?: string): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.apiKey}`, Accept: "application/json" };
+    if (payload !== undefined) headers["Content-Type"] = "application/json";
+    if (idempotencyKey !== undefined) headers["Idempotency-Key"] = idempotencyKey;
+    const response = await fetch(this.baseUrl + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload), redirect: "error", signal: AbortSignal.timeout(this.timeoutMs) });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) throw new FarlookError(response.status, body);
+    return body as T;
+  }
+  search(query: string, options: SearchOptions = {}, idempotencyKey?: string) {
+    return this.request<Record<string, unknown>>("POST", "/v1/search", { query, ...options }, idempotencyKey);
+  }
+  extract(url: string, options: ExtractOptions = {}, idempotencyKey?: string) {
+    return this.request<Record<string, unknown>>("POST", "/v1/extract", { url, ...options }, idempotencyKey);
+  }
+  batchExtract(urls: string[], options: Omit<ExtractOptions, "schema"> = {}, idempotencyKey?: string) {
+    return this.request<JobResponse>("POST", "/v1/batch-extract", { urls, ...options }, idempotencyKey);
+  }
+  map(url: string, options: Formats = {}, idempotencyKey?: string) {
+    return this.request<JobResponse>("POST", "/v1/map", { url, ...options }, idempotencyKey);
+  }
+  crawl(url: string, options: JobOptions = {}, idempotencyKey?: string) {
+    return this.request<JobResponse>("POST", "/v1/crawl", { url, ...options }, idempotencyKey);
+  }
+  research(query: string, options: Formats & { mode?: "mini" | "pro" } = {}, idempotencyKey?: string) {
+    return this.request<JobResponse>("POST", "/v1/research", { query, ...options }, idempotencyKey);
+  }
+  private jobPath(id: string) {
+    if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("Invalid job ID");
+    return `/v1/jobs/${id}`;
+  }
+  job(id: string) { return this.request<JobResponse>("GET", this.jobPath(id)); }
+  cancelJob(id: string) { return this.request<JobResponse & { cancelled: boolean }>("POST", `${this.jobPath(id)}/cancel`); }
+  registerWebhook(id: string, url: string, secret: string) { return this.request("POST", `${this.jobPath(id)}/webhook`, { url, secret }); }
+  webhookStatus(id: string) { return this.request("GET", `${this.jobPath(id)}/webhook`); }
+  usage() { return this.request<Usage>("GET", "/v1/usage"); }
+  jobs(filters: Record<string, string> = {}) { return this.request<{ jobs: Job[]; next_cursor: string | null }>("GET", `/v1/jobs?${new URLSearchParams(filters)}`); }
+  logs(filters: Record<string, string> = {}) { return this.request("GET", `/v1/logs?${new URLSearchParams(filters)}`); }
+}
