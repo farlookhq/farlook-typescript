@@ -1,11 +1,32 @@
 export type Format = "markdown" | "text" | "html";
 export type Formats = { formats?: Format[] };
-export type ExtractOptions = Formats & { include_raw_html?: boolean; schema?: Record<string, unknown> };
+export type SnapshotOptions = {
+  summary?: boolean | { query?: string; schema?: Record<string, unknown> };
+  highlights?: boolean | { query?: string; semantic?: boolean; maxCharacters?: number };
+};
+export type Snapshot = {
+  url: string; sample: boolean; title?: string | null; author?: string | null;
+  publishedDate?: string | null; summary?: string | Record<string, unknown> | null;
+  summarySource?: "ai" | "extractive" | "unavailable"; highlights?: string[];
+  highlightsSource?: "semantic" | "lexical";
+};
+export type ContentsResponse = {
+  requestId: string; usage: { credits: number }; results: (Snapshot & { id: string; capturedAt: string; text?: string })[];
+  statuses: ({ id: string } & ({ status: "success" } | { status: "error"; error: { tag: string; httpStatusCode: number } }))[];
+};
+export type RewindOptions = SnapshotOptions & { snapshotAsOf?: string; compareAsOf?: string; formats?: ("markdown" | "html" | "timeline" | "diff")[] };
+export type RewindResponse = Snapshot & { request_id: string; usage: { credits: number }; captured_at?: string; markdown?: string; html?: string; timeline?: string[]; from?: string; to?: string; diff?: string };
+export type ExtractOptions = Formats & SnapshotOptions & { snapshotAsOf?: string; include_raw_html?: boolean; schema?: Record<string, unknown> };
 export type SearchOptions = Formats & { max_results?: number; search_depth?: "basic" | "advanced" };
 export type JobOptions = Formats & { include_raw_html?: boolean; max_pages?: number };
 export type Job = { id: string; type: string; status: "pending" | "running" | "succeeded" | "failed" | "cancelled"; credits_reserved: number; credits_charged: number; result?: unknown; error?: string };
 export type JobResponse = { job: Job };
-export type Usage = { credits: number; currency: "USD"; usd_balance_cents: number; plan: string };
+export type Usage = {
+  credits: number; currency: "USD"; usd_balance_cents: number; plan: string;
+  key_expires_at: string | null;
+  key_credit_limit: number | null;
+  key_credits_used: number | null;
+};
 
 export class FarlookError extends Error {
   constructor(public readonly status: number, public readonly body: unknown) {
@@ -39,7 +60,13 @@ export class Farlook {
   extract(url: string, options: ExtractOptions = {}, idempotencyKey?: string) {
     return this.request<Record<string, unknown>>("POST", "/v1/extract", { url, ...options }, idempotencyKey);
   }
-  batchExtract(urls: string[], options: Omit<ExtractOptions, "schema"> = {}, idempotencyKey?: string) {
+  contents(ids: string[], snapshotAsOf: string, options: SnapshotOptions & { text?: boolean } = {}, idempotencyKey?: string) {
+    return this.request<ContentsResponse>("POST", "/v1/contents", { ...options, ids, snapshotAsOf }, idempotencyKey);
+  }
+  rewind(url: string, options: RewindOptions, idempotencyKey?: string) {
+    return this.request<RewindResponse>("POST", "/v1/rewind", { ...options, url }, idempotencyKey);
+  }
+  batchExtract(urls: string[], options: Formats & { include_raw_html?: boolean } = {}, idempotencyKey?: string) {
     return this.request<JobResponse>("POST", "/v1/batch-extract", { urls, ...options }, idempotencyKey);
   }
   map(url: string, options: Formats = {}, idempotencyKey?: string) {
