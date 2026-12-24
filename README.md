@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://farlook.dev"><img src="banner.png" width="100%" alt="Farlook for TypeScript"></a>
+  <a href="https://farlook.dev"><img src="https://raw.githubusercontent.com/farlookhq/farlook-typescript/main/banner.png" width="100%" alt="Farlook for TypeScript"></a>
 </p>
 
 <p align="center">Search the web, extract clean Markdown and generate reports with cited sources.</p>
@@ -11,7 +11,7 @@
 ## Install
 
 ```bash
-npm install https://github.com/farlookhq/farlook-typescript/releases/download/v0.2.0/farlook-sdk-0.2.0.tgz
+npm install @farlook/sdk
 ```
 
 ## Connect your workspace
