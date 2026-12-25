@@ -2,11 +2,17 @@
   <a href="https://farlook.dev"><img src="https://raw.githubusercontent.com/farlookhq/farlook-typescript/main/banner.png" width="100%" alt="Farlook for TypeScript"></a>
 </p>
 
-<p align="center">Search the web, extract clean Markdown and generate reports with cited sources.</p>
-
 <p align="center">
   <strong>Bun or Node.js 20+</strong> &nbsp;·&nbsp; <a href="#install">Quickstart</a> &nbsp;·&nbsp; <a href="src/index.ts">Client reference</a> &nbsp;·&nbsp; <a href="https://farlook.dev/docs/search">API docs</a> &nbsp;·&nbsp; <a href="https://github.com/farlookhq/farlook-typescript/releases">Releases</a> &nbsp;·&nbsp; <a href="https://farlook.dev/docs/sdks">All SDKs</a>
 </p>
+
+With Farlook, you can find and read web pages in TypeScript without writing a scraper for each site.
+
+- Search the web and get links with short excerpts.
+- Turn a page into Markdown or extract specific fields as JSON.
+- Read up to 20 URLs in one background job.
+- Compare two archived versions of a pricing page.
+- Generate a research report with links to the sources.
 
 ## Install
 
@@ -16,7 +22,7 @@ npm install @farlook/sdk
 
 ## Connect your workspace
 
-Create a [workspace key](https://farlook.dev/dashboard/keys) with the `usage` scope, then set these variables in your server environment:
+For the examples below, create a [workspace key](https://farlook.dev/dashboard/keys) with `usage` and `search` access. Set these variables on your server:
 
 ```bash
 export FARLOOK_BASE_URL="https://farlook.dev"
@@ -40,7 +46,7 @@ console.log(`${plan}: ${credits} credits remaining`);
 
 ## Find documentation
 
-With the `search` scope, request three matches. This costs **2 credits**.
+Use the same client to find up to three pages about PostgreSQL indexing. This search costs **2 credits**.
 
 ```typescript
 const result = await client.search("PostgreSQL JSONB indexing", { max_results: 3 });
@@ -68,7 +74,7 @@ Catch `FarlookError` to inspect the HTTP `status` and response `body`.
 
 With the `extract` scope, pass `snapshotAsOf` (for example, `2025-01-01`) to
 `extract` to read the latest available capture at or before 00:00 UTC
-on that date. Python uses `snapshot_as_of`. Missing captures never trigger a live fetch.
+on that date. If there's no capture, Farlook won't fetch the live page.
 Each timeline or returned page costs 1 credit. A comparison costs 2 credits.
 Generated summaries and semantic highlights together add at most 1 credit per page.
 
