@@ -1,7 +1,7 @@
 {
   "name": "@farlook/sdk",
   "license": "MIT",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript client for the Farlook web content API",
   "homepage": "https://farlook.dev",
   "repository": {"type":"git","url":"git+https://github.com/farlookhq/farlook-typescript.git"},

@@ -34,6 +34,27 @@ export class FarlookError extends Error {
   }
 }
 
+export type DataFilters = { category?: string; platform?: string; q?: string; limit?: number; cursor?: string | null };
+export type DataPage = { has_more: boolean; next_cursor: string | null };
+export type DataCategory = { id: string; name: string };
+export type DataPlatform = DataCategory & { categories: string[] };
+export type DataMethod = {
+  id: string; platform: string; method: string; categories: string[]; scope: string;
+  available: boolean; status: string; description: string; version: string | null;
+  price: { credits: number; page_credits: number; empty_credits: number } | null;
+  input_schema: Record<string, unknown> | null; output_schema: Record<string, unknown> | null;
+  limits: { start_per_month: number | null; ttl_seconds: number | null };
+  pagination: string | null; examples: Record<string, unknown>[]; response_examples: unknown[];
+};
+export type DataResult<T = Record<string, unknown> | Record<string, unknown>[]> = {
+  request_id: string; data: T; pagination: DataPage; usage: { credits: number }; meta: Record<string, unknown>;
+};
+
+function methodPath(id: string) {
+  if (!/^[a-z][a-z0-9_]{0,39}\.[a-z][a-z0-9_]{0,79}$/.test(id)) throw new Error("Expected platform.method");
+  return id.replace(".", "/");
+}
+
 export class Farlook {
   private readonly baseUrl: string;
   constructor(private readonly apiKey: string, baseUrl: string, private readonly timeoutMs = 150_000) {
@@ -54,6 +75,27 @@ export class Farlook {
     if (!response.ok) throw new FarlookError(response.status, body);
     return body as T;
   }
+  private catalog<T>(kind: string, filters: DataFilters = {}) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value != null) query.set(key, String(value));
+    }
+    return this.request<{ data: T[]; pagination: DataPage }>("GET", `/v1/data/${kind}${query.size ? "?" + query : ""}`);
+  }
+  readonly data = {
+    categories: (filters?: DataFilters) => this.catalog<DataCategory>("categories", filters),
+    platforms: (filters?: DataFilters) => this.catalog<DataPlatform>("platforms", filters),
+    methods: (filters?: DataFilters) => this.catalog<DataMethod>("methods", filters),
+    platform: (id: string) => {
+      if (!/^[a-z][a-z0-9_]{0,39}$/.test(id)) throw new Error("Invalid platform");
+      return this.request<{ data: DataPlatform }>("GET", `/v1/data/platforms/${id}`);
+    },
+    method: (id: string) => this.request<{ data: DataMethod }>("GET", `/v1/data/methods/${methodPath(id)}`),
+    call: <T = DataResult["data"]>(id: string, params: Record<string, unknown>, idempotencyKey?: string) => {
+      if (!params || typeof params !== "object" || Array.isArray(params)) throw new Error("Data input must be an object");
+      return this.request<DataResult<T>>("POST", `/v1/data/${methodPath(id)}`, params, idempotencyKey);
+    },
+  };
   search(query: string, options: SearchOptions = {}, idempotencyKey?: string) {
     return this.request<Record<string, unknown>>("POST", "/v1/search", { query, ...options }, idempotencyKey);
   }

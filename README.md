@@ -70,6 +70,23 @@ Catch `FarlookError` to inspect the HTTP `status` and response `body`.
 | [Track delivery](https://farlook.dev/docs/register-webhook) | `registerWebhook` · `webhookStatus` | Webhook delivery status |
 | [Check usage](https://farlook.dev/docs/usage) | `usage` · `logs` | Balance and request history |
 
+## Farlook Data
+
+```ts
+const methods = await client.data.methods({ category: 'social', platform: 'twitter' });
+const { data: info } = await client.data.method('twitter.search');
+if (info.available) {
+  const page = await client.data.call(info.id, { query: 'OpenAI' });
+}
+```
+
+The [catalog](https://farlook.dev/docs/data) is free to read and filtered by your key's
+permissions (for example `social`). Inspect `available`, `price` and `input_schema`
+before calling a method. Each call returns one page and may spend credits.
+For the next page, keep the input, add `cursor` from `pagination.next_cursor` and
+use a new idempotency key. Reuse a key only for retries of identical input.
+Catalog cursors belong to the original list and filters.
+
 ## Read a past version
 
 With the `extract` scope, pass `snapshotAsOf` (for example, `2025-01-01`) to
